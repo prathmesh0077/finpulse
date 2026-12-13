@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+action="${1:-up}"
+if [[ "$action" == doctor ]]; then
+    podman info --format '{{.Host.Security.Rootless}}' | grep -qx true
+    printf '%s\n' 'Rootless Podman is available.'
+    exit
+fi
+
+env_file="${FINPULSE_ENV_FILE:-.env}"
+if [[ ! -f "$env_file" ]]; then
+    cp .env.example "$env_file"
+    chmod 600 "$env_file"
+fi
+mode="$(sed -n 's/^DATA_MODE=//p' "$env_file" | tail -n 1)"
+mode="${mode:-synthetic}"
+case "$mode" in synthetic|live) ;; *) printf '%s\n' 'DATA_MODE must be synthetic or live' >&2; exit 2 ;; esac
+
+pod="finpulse-$mode"
+db="$pod-db"
+api="$pod-api"
+web="$pod-web"
+db_volume="$pod-postgres"
+model_volume=finpulse-models
+artifacts=finpulse-artifacts
+api_image=localhost/finpulse-api:local
+web_image=localhost/finpulse-web:local
+postgres_image=docker.io/library/postgres:17-alpine
+port="${FINPULSE_PORT:-8080}"
+umask 077
+
+database_environment() {
+    mkdir -p .finpulse-state
+    if [[ ! -s ".finpulse-state/$mode.password" ]]; then
+        od -An -N24 -tx1 /dev/urandom | tr -d ' \n' > ".finpulse-state/$mode.password"
+    fi
+    POSTGRES_PASSWORD="$(cat ".finpulse-state/$mode.password")"
+    DATABASE_URL="postgresql+psycopg://finpulse:$POSTGRES_PASSWORD@127.0.0.1:5432/finpulse"
+    export POSTGRES_PASSWORD DATABASE_URL
+}
+
+build() {
+    podman build --file backend/Containerfile --tag "$api_image" .
+    podman build --file frontend/Containerfile --tag "$web_image" .
+}
+
+model_volumes() {
+    podman volume create --ignore "$model_volume" >/dev/null
+    podman volume create --ignore "$artifacts" >/dev/null
+}
+
+api_job() {
+    podman run --rm --pod "$pod" --env-file "$env_file" --env DATABASE_URL --env "DATA_MODE=$mode" \
+        --volume "$model_volume:/models:U" --volume "$artifacts:/artifacts:U" "$api_image" "$@"
+}
+
+stop_pod() {
+    if podman pod exists "$pod"; then
+        podman pod stop "$pod"
+        podman pod rm "$pod"
+    fi
+}
+
+up() {
+    database_environment
+    model_volumes
+    podman volume create --ignore "$db_volume" >/dev/null
+    podman image exists "$api_image" && podman image exists "$web_image" || build
+    if podman pod exists "$pod"; then
+        if [[ "$(podman inspect --format '{{.State.Running}}' "$api" 2>/dev/null || true)" == true &&
+              "$(podman inspect --format '{{.State.Running}}' "$web" 2>/dev/null || true)" == true &&
+              "$(podman inspect --format '{{.State.Running}}' "$db" 2>/dev/null || true)" == true ]]; then
+            printf 'FinPulse is running at http://127.0.0.1:%s\n' "$port"
+            return
+        fi
+        stop_pod
+    fi
+    podman pod create --name "$pod" --publish "127.0.0.1:$port:8080"
+    podman run --detach --pod "$pod" --name "$db" --env POSTGRES_PASSWORD \
+        --env POSTGRES_USER=finpulse --env POSTGRES_DB=finpulse \
+        --volume "$db_volume:/var/lib/postgresql/data" "$postgres_image" \
+        -c listen_addresses=127.0.0.1
+    for ((attempt=0; attempt<60; attempt++)); do
+        if podman exec "$db" pg_isready -h 127.0.0.1 -U finpulse -d finpulse >/dev/null; then break; fi
+        sleep 1
+    done
+    podman exec "$db" pg_isready -h 127.0.0.1 -U finpulse -d finpulse
+    api_job alembic upgrade head
+    if [[ "$mode" == synthetic ]]; then api_job python -m app.cli seed; fi
+    podman run --detach --pod "$pod" --name "$api" --env-file "$env_file" --env DATABASE_URL \
+        --env "DATA_MODE=$mode" --volume "$model_volume:/models:U" --volume "$artifacts:/artifacts:U" "$api_image"
+    podman run --detach --pod "$pod" --name "$web" "$web_image"
+    for ((attempt=0; attempt<60; attempt++)); do
+        if podman exec "$api" python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/api/v1/health', timeout=1)" >/dev/null 2>&1; then
+            printf 'FinPulse is running at http://127.0.0.1:%s\n' "$port"
+            return
+        fi
+        sleep 1
+    done
+    podman logs "$api"
+    podman logs "$web"
+    return 1
+}
+
+case "$action" in
+    setup|build) build ;;
+    up) up ;;
+    down) stop_pod ;;
+    logs) podman logs "${2:-$api}" ;;
+    migrate) podman exec "$api" alembic upgrade head ;;
+    seed-demo) podman exec "$api" python -m app.cli seed ;;
+    expire-news|purge-finnhub|purge-yfinance)
+        database_environment
+        if [[ "$(podman inspect --format '{{.State.Running}}' "$api" 2>/dev/null || true)" == true ]]; then
+            printf '%s\n' 'Stop the API before maintenance using podman stop on the API container.' >&2
+            exit 1
+        fi
+        api_job python -m app.cli "$action"
+        ;;
+    model-download)
+        podman image exists "$api_image" || build
+        model_volumes
+        podman run --rm --env-file "$env_file" --env HF_HUB_OFFLINE=0 \
+            --volume "$model_volume:/models:U" "$api_image" python -m app.cli download-model
+        ;;
+    test) podman exec "$api" pytest -q ;;
+    train|evaluate)
+        shift
+        podman image exists "$api_image" || build
+        model_volumes
+        podman run --rm --env-file "$env_file" --volume "$model_volume:/models:U" \
+            --volume "$artifacts:/artifacts:U" --volume "$PWD/data/imports:/imports:ro,z" \
+            "$api_image" python -m research.pipeline "$action" "$@"
+        ;;
+    *) printf '%s\n' 'Usage: infrastructure/finpulse {doctor|setup|build|up|down|logs|migrate|seed-demo|model-download|test|train|evaluate|expire-news|purge-finnhub|purge-yfinance}' >&2; exit 2 ;;
+esac

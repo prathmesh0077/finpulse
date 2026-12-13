@@ -1,0 +1,11 @@
+.git
+.env*
+.finpulse-state
+**/__pycache__
+**/.pytest_cache
+frontend/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results
+data/imports
+research/artifacts

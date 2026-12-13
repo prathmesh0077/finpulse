@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+:root {font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #15243d; background: #f3f6fb; font-synthesis: none}
+body {margin: 0; min-width: 300px}
+.shell {display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh}
+.sidebar {background: #12223d; color: #c8d6ed; padding: 26px 17px; display: flex; flex-direction: column; gap: 35px}
+.brand {color: white; font-size: 1.4rem; font-weight: 800; display: flex; align-items: center; gap: 10px; margin-inline: 9px}
+.brand-mark {background: #2966d5; border-radius: 9px; display: grid; place-items: center; width: 34px; height: 34px}
+nav {display: grid; gap: 5px}
+nav a {padding: 10px 12px; border-radius: 8px; font-size: .91rem; font-weight: 550}
+nav a:hover, nav a.active {background: #243d64; color: white}
+.workspace {color: #b8c8e1; font-size: .8rem; margin: auto 9px 0}
+.top {border-bottom: 1px solid #dfe6f0; padding: 14px 28px; display: flex; justify-content: flex-end; background: #fff}
+.search {position: relative; width: min(330px, 100%)}
+.search input {width: 100%}
+.search-results {position: absolute; top: calc(100% + 4px); width: 100%; padding: 5px; background: white; border: 1px solid #dfe6f0; border-radius: 9px; z-index: 5; box-shadow: 0 10px 25px #15243d20}
+.search-results button {width: 100%; text-align: left; border: 0; background: transparent}
+.search-results button:hover, .search-results button:focus-visible {background: #e8f0fb}
+main {display: grid; gap: 17px; max-width: 1440px; margin: 0 auto; padding: 26px 28px 40px}
+.page-heading {display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px}
+h1 {font-size: clamp(1.7rem, 4vw, 2.55rem); font-weight: 760; line-height: 1.2; letter-spacing: -.045em}
+h2 {font-size: .99rem; font-weight: 700; margin-bottom: 13px}
+h3 {font-weight: 700; margin-top: 14px}
+.eyebrow {color: #385983; font-size: .76rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 750; margin-bottom: 5px}
+.muted, .freshness, small {color: #546783; font-size: .87rem}
+.controls, .choices {display: flex; flex-wrap: wrap; align-items: center; gap: 9px 13px}
+.controls label, .panel label {font-size: .88rem; color: #334963}
+.panel {background: white; border: 1px solid #e0e7f1; border-radius: 13px; padding: 16px; min-width: 0}
+.metrics {display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 13px}
+.metrics.three {grid-template-columns: repeat(3,minmax(0,1fr))}
+.metrics h2 {color: #52627b; font-size: .81rem}
+.metrics strong {font-size: clamp(1.3rem, 3vw, 2rem); font-variant-numeric: tabular-nums}
+.charts-grid {display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 15px}
+.chart {width: 100%; height: 235px; min-width: 0; font-size: .75rem}
+.distribution {display: grid; gap: 3px; font-size: .82rem; text-transform: capitalize}
+.distribution li {display: flex; justify-content: space-between}
+.positive {color: #047857}.neutral {color: #52637d}.negative {color: #b42336}
+.badge {display: inline-block; padding: 2px 7px; font-weight: 700; font-size: .76rem; border-radius: 5px; background: #edf2f8; text-transform: capitalize}
+.badge.positive {background: #dff6ee}.badge.negative {background: #fce8ec}
+button, select, input:not([type=checkbox]), textarea {border: 1px solid #cbd7e7; background: white; padding: 6px 10px; border-radius: 7px; color: #15243d}
+button {cursor: pointer; font-weight: 650; font-size: .86rem}
+button:disabled {opacity: .55; cursor: default}
+button.primary {background: #165cc6; border-color: #165cc6; color: white}
+:focus-visible {outline: 2px solid #236fde; outline-offset: 2px}
+textarea {display: block; width: 100%; margin: 6px 0 10px}
+.notice {padding: 10px 12px; background: #eaf1fc; color: #294870; border-radius: 7px; font-size: .88rem; margin-block: 5px}
+.notice.error {background: #fce8ec; color: #952136}
+.table-wrap {overflow-x: auto}
+table {width: 100%; font-size: .87rem; border-collapse: collapse; margin: 8px 0 12px; font-variant-numeric: tabular-nums}
+th, td {text-align: left; padding: 9px 7px; border-bottom: 1px solid #e5edf7; vertical-align: top}
+th {color: #405778; font-size: .78rem}
+td small {display: block; margin-top: 3px}
+td a, main p a {color: #1357bd; text-decoration: underline}
+@media (max-width: 900px) {.shell{grid-template-columns: 180px minmax(0,1fr)} .charts-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 640px) {.shell{display:block}.sidebar{padding:12px;gap:10px}.sidebar nav{display:flex;flex-wrap:wrap;gap:2px}.sidebar nav a{padding:5px 6px;font-size:.76rem}.workspace{margin:0 8px}.top, main{padding:14px}.metrics,.metrics.three{grid-template-columns:repeat(2,minmax(0,1fr))}.search{width:100%}}

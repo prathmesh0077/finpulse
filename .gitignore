@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+data/imports/*
+data/processed/
+research/artifacts/
+*.joblib
+*.sqlite*
+.finpulse-state/
+playwright-report/
+test-results/
+!data/imports/.gitkeep
